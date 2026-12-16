@@ -43,12 +43,15 @@ module.exports = async (req, res) => {
     });
     const j = await r.json();
     if (!j.access_token) return res.status(502).json({ error: "Google no renovó el permiso: " + (j.error || r.status) });
-    const c = await fetch("https://www.googleapis.com/youtube/v3/channels?part=id&mine=true", {
-      headers: { Authorization: "Bearer " + j.access_token },
-    });
-    const cj = await c.json();
-    const ids = ((cj && cj.items) || []).map((i) => i.id);
-    if (!ids.includes(CANAL_SEIS)) return res.status(409).json({ error: "el permiso no es del canal Seis Estrellas", canales: ids, alcances: j.scope || null, yt: (cj && cj.error && cj.error.message) || null });
+    // Comprobación del canal con YouTube Analytics (cuota propia, no gasta la de subidas): solo el dueño del canal
+    // Seis Estrellas puede leer sus reportes; cualquier otro permiso (p. ej. Victoria) recibe 403.
+    const hoy = new Date().toISOString().slice(0, 10);
+    const a = await fetch("https://youtubeanalytics.googleapis.com/v2/reports?ids=channel==" + CANAL_SEIS +
+      "&startDate=" + hoy + "&endDate=" + hoy + "&metrics=views", { headers: { Authorization: "Bearer " + j.access_token } });
+    if (!a.ok) {
+      const aj = await a.json().catch(() => ({}));
+      return res.status(409).json({ error: "el permiso no es del canal Seis Estrellas", yt: (aj.error && aj.error.message) || a.status });
+    }
     CACHE = { token: j.access_token, vence: ahora + (Number(j.expires_in) || 3600) * 1000 };
     return res.status(200).json({ access_token: j.access_token, expires_in: Number(j.expires_in) || 3600, canal: CANAL_SEIS });
   } catch (e) {
