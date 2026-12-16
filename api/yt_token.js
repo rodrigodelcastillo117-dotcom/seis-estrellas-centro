@@ -48,7 +48,7 @@ module.exports = async (req, res) => {
     });
     const cj = await c.json();
     const ids = ((cj && cj.items) || []).map((i) => i.id);
-    if (!ids.includes(CANAL_SEIS)) return res.status(409).json({ error: "el permiso no es del canal Seis Estrellas", canales: ids });
+    if (!ids.includes(CANAL_SEIS)) return res.status(409).json({ error: "el permiso no es del canal Seis Estrellas", canales: ids, alcances: j.scope || null, yt: (cj && cj.error && cj.error.message) || null });
     CACHE = { token: j.access_token, vence: ahora + (Number(j.expires_in) || 3600) * 1000 };
     return res.status(200).json({ access_token: j.access_token, expires_in: Number(j.expires_in) || 3600, canal: CANAL_SEIS });
   } catch (e) {
